@@ -1,4 +1,5 @@
 # Code the examples generate from the composed cell model
+.devcontainer/devcontainer-lock.json
 examples/**/generated/
 *.png
 results.png

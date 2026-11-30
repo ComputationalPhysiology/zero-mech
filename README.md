@@ -22,7 +22,7 @@ With it you can
 Units are those of the parameters: the defaults are in kPa, and volumes can be in any unit
 (mL in the examples).
 
-### Example
+## Example
 
 ```python
 import sympy as sp
