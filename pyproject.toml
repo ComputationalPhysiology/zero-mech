@@ -17,6 +17,7 @@ urls = {Homepage = "https://github.com/ComputationalPhysiology/zero-mech"}
 requires-python = ">=3.10"
 dependencies = [
     "sympy",
+    "numpy",
 ]
 
 [project.readme]
@@ -28,7 +29,6 @@ examples = [
     "gotranx",
     "scipy",
     "tqdm",
-    "numpy",
     "matplotlib",
     "ipython",
     "numba",
@@ -49,8 +49,7 @@ docs = [
 test = [
     "pytest",
     "pytest-cov",
-    "numpy",
-
+    "scipy",
 ]
 lite = [
     "jupyterlite-core==0.5.0",

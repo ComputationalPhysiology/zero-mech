@@ -191,6 +191,29 @@ def test_rejects_non_positive_volumes(kwargs):
         SphericalVentricle(neo_hookean(), **kwargs)
 
 
+def test_volumes_are_required():
+    """A sphere of 1 mL with a 1 mL wall is never what was meant: V0 and Vw have no
+    defaults."""
+    with pytest.raises(TypeError, match="V0"):
+        SphericalVentricle(neo_hookean())
+    with pytest.raises(TypeError):
+        SphericalVentricle(neo_hookean(), 50.0, 150.0)  # keyword only
+    assert SphericalVentricle.from_radius(1.0, 0.2).V0 == pytest.approx(4 * math.pi / 3)
+
+
+def test_septum_sign_convention():
+    """xm and Cm of the septum are positive when it bulges into the right ventricle and
+    negative when the right ventricle pushes it into the left one."""
+    model = zero_mech.Model(material=zero_mech.material.HolzapfelOgden())
+    triseg = zero_mech.TriSeg(model, parameters=SOFT)
+    normal = triseg.solve(120.0, 130.0)
+    overload = triseg.solve(80.0, 200.0)
+    assert normal.p_LV > normal.p_RV and normal.xm[1] > 0 and normal.Cm[1] > 0
+    assert overload.p_RV > overload.p_LV and overload.xm[1] < 0 and overload.Cm[1] < 0
+    for state in (normal, overload):
+        assert state.xm[0] < 0 < state.xm[2]
+
+
 def test_symbols_are_reachable_by_name():
     ventricle = SphericalVentricle(neo_hookean(), V0=50.0, Vw=150.0)
     assert ventricle["V"] is ventricle.V

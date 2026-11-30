@@ -91,10 +91,7 @@ import sympy as sp
 from .model import Model
 from .ventricle import _Ventricle
 
-try:
-    import numpy as _np
-except ImportError:  # pragma: no cover
-    _np = None  # type: ignore[assignment]
+import numpy as _np
 
 __all__ = ["ThickCylinder", "ThickSphere"]
 
@@ -119,8 +116,6 @@ class _ThickWall(_Ventricle):
         parameters: Mapping[Any, Any] | None,
         num_points: int,
     ) -> None:
-        if _np is None:  # pragma: no cover
-            raise ImportError("The thick walls need numpy")
         if not 0 < Ri < Ro:
             raise ValueError(f"The radii must satisfy 0 < Ri < Ro, got Ri = {Ri} and Ro = {Ro}")
         if int(num_points) < 1:

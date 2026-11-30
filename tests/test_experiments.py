@@ -143,3 +143,44 @@ def test_stretch_active_stress_in_uniaxial_tension(axis):
     assert equal(P_invariant[axis, axis] - passive[axis, axis], Ta * lmbda)
     for i in set(range(3)) - {axis}:
         assert equal(P_stretch[i, i], passive[i, i])
+
+
+@pytest.mark.parametrize("plane", ["fs", "fn", "sf", "sn", "nf", "ns"])
+def test_simple_shear_amount_is_real_and_positive(plane):
+    gamma = zero_mech.experiments.simple_shear(plane)["gamma"]
+    assert gamma.is_real and gamma.is_positive
+
+
+def _lateral_stresses(material, axis, lmbda=1.1):
+    """Cauchy stresses of uniaxial_tension along ``axis`` with p freeing the first
+    lateral face: (the second lateral stress, the axial stress)."""
+    model = zero_mech.Model(material=material)
+    exp = zero_mech.experiments.uniaxial_tension(axis=axis)
+    T = model.cauchy_stress(exp.F).subs(material.default_parameters()).subs(exp["λ"], lmbda)
+    first, second = (i for i in range(3) if i != axis)
+    p = sp.solve(T[first, first], model["p"])[0]
+    return float(T[second, second].subs(model["p"], p)), float(T[axis, axis].subs(model["p"], p))
+
+
+@pytest.mark.parametrize("axis", [0, 1, 2])
+def test_uniaxial_tension_is_traction_free_for_neo_hookean(axis):
+    side, axial = _lateral_stresses(zero_mech.material.NeoHookean(), axis)
+    assert side == pytest.approx(0.0, abs=1e-12)
+    assert axial == pytest.approx(15.0 * (1.1**2 - 1 / 1.1))
+
+
+def test_uniaxial_tension_is_traction_free_along_switched_off_fibres():
+    side, _ = _lateral_stresses(zero_mech.material.HolzapfelOgden(use_heaviside=True), 0)
+    assert side == pytest.approx(0.0, abs=1e-12)
+
+
+@pytest.mark.parametrize("axis, side_stress, axial_stress", [(0, 0.450, 19.504), (1, 3.486, 5.567)])
+def test_uniaxial_tension_leaves_a_lateral_stress_with_holzapfel_ogden(
+    axis, side_stress, axial_stress
+):
+    """The documented limitation: with compressed fibres and sheets resisting
+    (use_heaviside=False), equal lateral stretches leave the second lateral face loaded
+    and overstate the axial stress (19.06 and 2.09 kPa with free lateral stretches)."""
+    side, axial = _lateral_stresses(zero_mech.material.HolzapfelOgden(), axis)
+    assert side == pytest.approx(side_stress, abs=1e-3)
+    assert axial == pytest.approx(axial_stress, abs=1e-3)

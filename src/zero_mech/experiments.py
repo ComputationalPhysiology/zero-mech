@@ -85,7 +85,24 @@ class MechanicalExperiment(Atom):
 
 
 def simple_shear(plane: Literal["fs", "sn", "fn", "sf", "ns", "nf"] = "fs") -> MechanicalExperiment:
-    gamma = sp.Symbol("gamma", real=True, postive=True)
+    """Simple shear by the amount ``gamma`` (symbol ``experiment["gamma"]``).
+
+    The first letter of ``plane`` names the face that moves and the second the
+    direction it moves in, with f, s and n the first, second and third axis (the
+    fibre, sheet and sheet-normal directions of
+    :class:`zero_mech.material.HolzapfelOgden`), as in Holzapfel and Ogden's shear
+    tests: ``"fs"`` puts ``gamma`` in ``F[1, 0]``, so the displacement along s grows
+    along f. Read the shear stress as the off-diagonal entry of the same two axes,
+    ``T[0, 1]`` for ``"fs"``. The deformation is volume preserving, and the shear
+    stress does not depend on the pressure ``p``.
+
+    Parameters
+    ----------
+    plane : str, optional
+        One of ``"fs"``, ``"fn"``, ``"sf"``, ``"sn"``, ``"nf"``, ``"ns"``, by
+        default ``"fs"``
+    """
+    gamma = sp.Symbol("gamma", real=True, positive=True)
     if plane == "fs":
         return MechanicalExperiment(F21=gamma)
     elif plane == "fn":
@@ -105,6 +122,36 @@ def simple_shear(plane: Literal["fs", "sn", "fn", "sf", "ns", "nf"] = "fs") -> M
 def uniaxial_tension(
     axis: int = 0, lmbda=sp.Symbol("λ", real=True, positive=True)
 ) -> MechanicalExperiment:
+    """Stretch ``lmbda`` along ``axis`` with both other directions shortened by
+    ``1 / sqrt(lmbda)``, so that the deformation is volume preserving.
+
+    The two lateral stretches are equal, which makes both lateral faces traction
+    free only for a material that responds alike in the two lateral directions. With
+    an incompressible model the pressure ``p`` can make one lateral stress zero (for
+    instance ``P[1, 1] = 0``); the other is then zero as well for a neo-Hookean
+    material, or for :class:`zero_mech.material.HolzapfelOgden` with
+    ``use_heaviside=True`` stretched along the fibres, but not otherwise:
+
+    - Holzapfel-Ogden with the default ``use_heaviside=False`` resists the lateral
+      shortening of its fibres and sheets, so the second lateral face keeps a
+      stress and the axial stress is too high (with the default parameters at
+      λ = 1.1, 19.50 instead of 19.06 kPa along the fibres, 5.57 instead of
+      2.09 kPa along the sheets);
+    - a compressible model has no ``p``, so neither lateral face is free.
+
+    For such a model build ``F = diag(λ, λ₂, 1 / (λ λ₂))`` with
+    :class:`MechanicalExperiment` (or a sympy matrix), take ``p`` from one lateral
+    face and solve for the ``λ₂`` that frees the other.
+
+    Parameters
+    ----------
+    axis : int, optional
+        The direction of the stretch, by default 0 (the fibres)
+    lmbda : sp.Symbol, optional
+        The stretch, by default a real positive symbol ``λ``. Pass your own, e.g.
+        ``sp.Symbol("lmbda", positive=True)``, when the expressions are compiled
+        with numba, which does not accept ``λ``.
+    """
     F_tension = lmbda
     F_trans = 1.0 / sp.sqrt(lmbda)
 
