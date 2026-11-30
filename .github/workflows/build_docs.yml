@@ -36,9 +36,10 @@ jobs:
       - name: Build site for jupyterlite
         run: |
           mkdir content
-          find examples -name '*.py' -exec jupytext --to ipynb {} +
+          find examples -name '*.py' ! -name 'compose_*.py' ! -path '*/generated/*' -exec jupytext --to ipynb {} +
           find examples -name '*.ipynb' -exec mv {} content ';'
           find examples -name '*.ode' -exec cp {} content ';'
+          find examples -name 'compose_*.py' -exec cp {} content ';'
           cp -r src/zero_mech content/
           jupyter lite build --contents content --output-dir ./_build/html/lite
 

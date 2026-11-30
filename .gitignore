@@ -1,7 +1,7 @@
-ToRORd_dynCl_endo_zetasplit_ep.py
-ToRORd_dynCl_endo_zetasplit_mechanics.py
+# Code the examples generate from the composed cell model
+.devcontainer/devcontainer-lock.json
+examples/**/generated/
 *.png
-ToRORd_dynCl_endo.py
 results.png
 _build
 # Created by https://www.toptal.com/developers/gitignore/api/python,visualstudiocode

@@ -17,6 +17,7 @@ urls = {Homepage = "https://github.com/ComputationalPhysiology/zero-mech"}
 requires-python = ">=3.10"
 dependencies = [
     "sympy",
+    "numpy",
 ]
 
 [project.readme]
@@ -25,10 +26,10 @@ content-type = "text/markdown"
 
 [project.optional-dependencies]
 examples = [
-    "gotranx",
+    "gotranx>=2.11",
+    "odezoo>=0.2",
     "scipy",
     "tqdm",
-    "numpy",
     "matplotlib",
     "ipython",
     "numba",
@@ -49,8 +50,7 @@ docs = [
 test = [
     "pytest",
     "pytest-cov",
-    "numpy",
-
+    "scipy",
 ]
 lite = [
     "jupyterlite-core==0.5.0",
@@ -63,10 +63,6 @@ lite = [
     "ipyevents>=2.0.1",
     "ipympl>=0.8.2",
 ]
-
-[project.scripts]
-gotranx = "gotranx.cli:app"
-
 
 [tool.setuptools]
 include-package-data = true

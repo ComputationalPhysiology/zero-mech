@@ -4,7 +4,6 @@
 
 
 import sys
-from pathlib import Path
 from tqdm import tqdm
 import gotranx
 from scipy.optimize import root
@@ -23,18 +22,14 @@ mech_model = zero_mech.Model(material=mat, compressibility=comp, active=act)
 # First Piola-Kirchhoff stress
 P = mech_model.first_piola_kirchhoff(experiment.F)
 
-# Generate code and save it to a file if it does not exist
-module_path = Path("ToRORd_dynCl_endo.py")
-if not module_path.is_file():
-    ode = gotranx.load_ode("ToRORd_dynCl_endo.ode")
-    code = gotranx.cli.gotran2py.get_code(
-        ode, scheme=[gotranx.schemes.Scheme.generalized_rush_larsen]
-    )
-    module_path.write_text(code)
+# Compose the ToR-ORd and Land models with gotranx (see compose_torord_land.py) and generate code for
+# the coupled model
+import compose_torord_land
 
-import ToRORd_dynCl_endo
-
-model = ToRORd_dynCl_endo.__dict__
+ode = compose_torord_land.load()
+model = compose_torord_land.generate(
+    ode, "torord_land", scheme=[gotranx.schemes.Scheme.generalized_rush_larsen]
+).__dict__
 
 
 # Now we can use the model dictionary to call the generated functions

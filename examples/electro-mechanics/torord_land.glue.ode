@@ -1,0 +1,23 @@
+# How ep (ToR-ORd) and land (Land 2017) are coupled, read by compose_torord_land.py.
+# In a block for part X, bare names are X's; another part's are written part.name.
+# The coupling is that of simcardemsx's composed two-way coupling example, with the
+# Land parameters of the ToR-ORd-Land model (intact human cells) instead of
+# crossbridge's skinned-cell defaults.
+parameters("land",
+lmbda = 1.0,                                  # new: fibre stretch, set by the mechanics
+dLambda = ScalarParam(0.0, unit="1/ms"),      # new: its rate
+replace ca50_ref = ScalarParam(0.805, unit="uM"),
+replace ku = ScalarParam(40.0, unit="1/s"),
+replace nTm = 2.4,
+replace kuw = ScalarParam(182.0, unit="1/s"),
+replace kws = ScalarParam(12.0, unit="1/s"),
+replace Tref = ScalarParam(120000.0, unit="Pa")
+)
+expressions("land")
+replace Ca = 1000.0*ep.cai                    # parameter -> input: mM to uM
+replace SL = lmbda*SL0
+replace dSL = 1000.0*dLambda*SL0              # 1/ms to um/s, Land's own unit
+J_TRPN = ep.trpnmax*dCaTRPN_dt                # new: troponin flux, mM/ms
+expressions("ep")
+replace Bcai = 1.0/(1.0 + cmdnmax*kmcmdn/(cai + kmcmdn)**2)   # troponin is Land's state now
+dcai_dt += -Bcai*land.J_TRPN                                   # Margara et al. 2021

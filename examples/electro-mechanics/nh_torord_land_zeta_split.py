@@ -3,7 +3,6 @@
 # In this example, we couple the Neo-Hookean model with the ToRORd and Land model using the so called zeta splitting approach.
 
 
-from pathlib import Path
 import gotranx
 from scipy.optimize import root
 import numpy as np
@@ -21,47 +20,25 @@ mech_model = zero_mech.Model(material=mat, compressibility=comp, active=act)
 # First Piola-Kirchhoff stress
 P = mech_model.first_piola_kirchhoff(experiment.F)
 
-# Generate code and save it to a file if it does not exist
-module_path = Path("ToRORd_dynCl_endo_zetasplit.py")
-ode = gotranx.load_ode("ToRORd_dynCl_endo_zetasplit.ode")
+# Compose the ToR-ORd and Land models with gotranx (see compose_torord_land.py) and split off the Land
+# model's distortion states `Zs` and `Zw`, which follow the stretch rate, into a component `mechanics`.
+# The electrophysiology (EP) part needs `Zs` and `Zw` from it; it needs `S` and `W` from the EP part.
+import compose_torord_land
+
+ode = compose_torord_land.load("zeta")
 mechanics_comp = ode.get_component("mechanics")
 mechanics_ode = mechanics_comp.to_ode()
-
 ep_ode = ode - mechanics_comp
-ep_file = Path("ToRORd_dynCl_endo_zetasplit_ep.py")
+print("EP needs", list(ep_ode.missing_variables), "and mechanics needs", list(mechanics_ode.missing_variables))
 
-# Generate model code from .ode file
-rebuild = False
-if not ep_file.is_file() or rebuild:
-    # Generate code for full model. The full model output is plotted together with the splitting
-    code = gotranx.cli.gotran2py.get_code(
-        ode,
-        scheme=[gotranx.schemes.Scheme.forward_generalized_rush_larsen],
-    )
-
-    # Generate code for the electrophysiology model
-    code_ep = gotranx.cli.gotran2py.get_code(
-        ep_ode,
-        scheme=[gotranx.schemes.Scheme.forward_generalized_rush_larsen],
-        missing_values=mechanics_ode.missing_variables,
-    )
-
-    # Generate code for the mechanics model
-    code_mechanics = gotranx.cli.gotran2py.get_code(
-        mechanics_ode,
-        scheme=[gotranx.schemes.Scheme.forward_generalized_rush_larsen],
-        missing_values=ep_ode.missing_variables,
-    )
-
-    # Create ep, mechanics and full model to files:
-    ep_file.write_text(code_ep)
-    Path("ToRORd_dynCl_endo_zetasplit_mechanics.py").write_text(code_mechanics)
-
-import ToRORd_dynCl_endo_zetasplit_ep
-import ToRORd_dynCl_endo_zetasplit_mechanics
-
-ep_model = ToRORd_dynCl_endo_zetasplit_ep.__dict__
-mechanics_model = ToRORd_dynCl_endo_zetasplit_mechanics.__dict__
+# Generate code for the two parts
+scheme = [gotranx.schemes.Scheme.forward_generalized_rush_larsen]
+ep_model = compose_torord_land.generate(
+    ep_ode, "torord_land_zeta_ep", scheme=scheme, missing_values=mechanics_ode.missing_variables
+).__dict__
+mechanics_model = compose_torord_land.generate(
+    mechanics_ode, "torord_land_zeta_mechanics", scheme=scheme, missing_values=ep_ode.missing_variables
+).__dict__
 
 # Now we can use the model dictionary to call the generated functions
 
@@ -82,8 +59,7 @@ mon_ep = ep_model["monitor_values"]
 mv_ep = ep_model["missing_values"]
 # Index of the calcium concentration
 Ca_index_ep = ep_model["state_index"]("cai")
-CaTrpn_index_ep = ep_model["state_index"]("CaTrpn")
-dLambda_index_ep = ep_model["parameter_index"]("dLambda")
+CaTrpn_index_ep = ep_model["state_index"]("CaTRPN")
 lmbda_index_ep = ep_model["parameter_index"]("lmbda")
 
 # From split-cai 0D (not in zeta 3D):
@@ -96,13 +72,13 @@ mv_mechanics = mechanics_model["missing_values"]
 
 Ta_index_mechanics = mechanics_model["monitor_index"]("Ta")
 J_TRPN_index_ep = ep_model["monitor_index"]("J_TRPN")
-XS_index_ep = ep_model["state_index"]("XS")
-TmB_index_ep = ep_model["state_index"]("TmB")
-XU_index_ep = ep_model["monitor_index"]("XU")
+XS_index_ep = ep_model["state_index"]("S")
+TmB_index_ep = ep_model["state_index"]("B")
+XU_index_ep = ep_model["monitor_index"]("U")
 
 
 lmbda_index_mechanics = mechanics_model["parameter_index"]("lmbda")
-Zetas_index_mechanics = mechanics_model["state_index"]("Zetas")
+Zetas_index_mechanics = mechanics_model["state_index"]("Zs")
 dLambda_index_mechanics = mechanics_model["parameter_index"]("dLambda")
 
 
@@ -220,7 +196,6 @@ for i, ti in enumerate(t):
     dLambda_mechanics[i] = dLambda
 
     p_ep[lmbda_index_ep] = lmbda_value
-    p_ep[dLambda_index_ep] = dLambda
     p_mechanics[lmbda_index_mechanics] = lmbda_value
     p_mechanics[dLambda_index_mechanics] = dLambda
 

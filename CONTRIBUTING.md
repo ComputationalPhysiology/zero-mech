@@ -83,3 +83,23 @@ For reference, please see the [github workflow](https://github.com/Computational
 
 ## Need help?
 If something is not working as expected, or you need help please file an [issue](https://github.com/ComputationalPhysiology/zero-mech/issues/new/choose).
+
+## Agent skill
+
+`plugins/zero-mech/skills/zero-mech-simulation/` is an [agent skill](https://agentskills.io) for
+users of the package, published through `.claude-plugin/marketplace.json`. It names functions,
+keyword arguments, parameters, example files and numbers from the package, so it can go stale when
+the code changes. `tests/test_agent_skill.py` checks that every name it uses exists, that its
+Python uses existing keyword arguments, argument values and attributes, and that the cheap numbers
+it quotes (passive pressures, stresses, a thick-sphere point, a TriSeg solve) are what the package
+computes; the checks of the examples' composed cell model run only where gotranx and odezoo are
+installed (the `examples` extra), so CI skips them.
+
+When you change the package:
+
+- run `python -m pytest tests/test_agent_skill.py` and update the skill where it fails;
+- when a change moves a number in a `<!-- verified: ... -->` comment that the test does not
+  recompute (the closed-loop runs, the run times), rerun what the comment describes and update the
+  number;
+- `plugin.json` has no version on purpose: installs follow the repository's commits, so a release
+  needs no change to it.

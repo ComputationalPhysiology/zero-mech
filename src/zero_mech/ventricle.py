@@ -119,7 +119,6 @@ calibration. Biomech Model Mechanobiol 13:897-914.
 
 from __future__ import annotations
 
-import contextlib
 import math
 import numbers
 import warnings
@@ -135,14 +134,10 @@ from .model import Model
 
 __all__ = ["SphericalVentricle", "TriSeg", "TriSegState"]
 
-try:  # arrays where numpy is installed, scalars otherwise
-    import numpy as _np
+import numpy as _np
 
-    _MODULES = "numpy"
-    _quiet: Callable[[], Any] = lambda: _np.errstate(all="ignore")
-except ImportError:  # pragma: no cover
-    _MODULES = "math"
-    _quiet = contextlib.nullcontext
+_MODULES = "numpy"
+_quiet: Callable[[], Any] = lambda: _np.errstate(all="ignore")
 
 
 def _by_name(parameters: Mapping[Any, Any]) -> dict[str, Any]:
@@ -243,9 +238,12 @@ class SphericalVentricle(_Ventricle):
         The material of the wall. Its fibre and sheet directions should lie
         in the wall plane, i.e. not along ``radial_axis``.
     V0 : float
-        Volume of the cavity when the wall is unloaded.
+        Volume of the cavity when the wall is unloaded, keyword only and required
+        (e.g. 50 mL for a human left ventricle).
     Vw : float
-        Volume of the wall, in the same unit as ``V0``. Must be positive.
+        Volume of the wall, in the same unit as ``V0``, keyword only and required
+        (e.g. 150 mL). Must be positive. :meth:`from_radius` takes the unloaded
+        inner radius and wall thickness instead.
     radial_axis : int, optional
         The direction through the wall, by default 2.
     parameters : mapping, optional
@@ -272,8 +270,9 @@ class SphericalVentricle(_Ventricle):
     def __init__(
         self,
         model: Model | None = None,
-        V0: float = 1.0,
-        Vw: float = 1.0,
+        *,
+        V0: float,
+        Vw: float,
         radial_axis: int = 2,
         parameters: Mapping[Any, float] | None = None,
     ) -> None:
@@ -373,20 +372,31 @@ class TriSegState:
 
     The entries of the tuples are for the left free wall, the septum and the right
     free wall, in that order.
+
+    Lengths are in the unit whose cube is the unit of the volumes (cm for mL), areas
+    in its square. Distances and curvatures are signed along the axis through the
+    junction plane that points from the left to the right ventricle: the left free
+    wall has negative ``xm`` and ``Cm``, the right free wall positive. The septum is
+    positive when it bulges into the right ventricle (normally, with ``p_LV`` above
+    ``p_RV``), flat at zero, and negative when it is pushed into the left ventricle,
+    as in right ventricular pressure overload.
     """
 
     #: Cavity pressures, in the unit of the material parameters
     p_LV: float
     p_RV: float
-    #: Radius of the junction circle
+    #: Radius of the junction circle, where the three walls meet
     ym: float
-    #: Distance from the junction plane to the top of each midwall surface
+    #: Signed distance from the junction plane to the top of each midwall surface
+    #: (``xm[1]`` is the position of the septum)
     xm: tuple[float, float, float]
-    #: Stretch of the fibres in each wall
+    #: Stretch of the fibres in each wall, one where the midwall area is ``Am_ref``
     stretch: tuple[float, float, float]
-    #: Midwall area, curvature and tension of each wall
+    #: Midwall area of each wall
     Am: tuple[float, float, float]
+    #: Signed midwall curvature of each wall, ``2 xm / (xm**2 + ym**2)``
     Cm: tuple[float, float, float]
+    #: Midwall tension of each wall, a force per unit length (pressure times length)
     Tm: tuple[float, float, float]
     #: Net axial and radial tension in the junction, zero at equilibrium
     residual: tuple[float, float]

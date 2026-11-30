@@ -1,0 +1,16 @@
+{
+  "name": "zero-mech",
+  "owner": {
+    "name": "Henrik Finsberg"
+  },
+  "metadata": {
+    "description": "Agent skill for zero-mech, symbolic 0D mechanics of cardiac tissue and ventricles"
+  },
+  "plugins": [
+    {
+      "name": "zero-mech",
+      "source": "./plugins/zero-mech",
+      "description": "Material laws, 0D ventricles (spherical, TriSeg), exact thick-walled references and 0D electromechanics with zero-mech"
+    }
+  ]
+}

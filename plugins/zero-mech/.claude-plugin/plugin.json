@@ -1,0 +1,19 @@
+{
+  "name": "zero-mech",
+  "description": "0D cardiac mechanics with zero-mech: it checks the environment, asks what you want to model, proposes a material law, a geometry, a source of active tension and a circulation, and builds and checks the simulation",
+  "author": {
+    "name": "Henrik Finsberg"
+  },
+  "homepage": "https://computationalphysiology.github.io/zero-mech",
+  "repository": "https://github.com/ComputationalPhysiology/zero-mech",
+  "license": "MIT",
+  "keywords": [
+    "cardiac",
+    "mechanics",
+    "hyperelasticity",
+    "0D",
+    "ventricle",
+    "triseg",
+    "electromechanics"
+  ]
+}
