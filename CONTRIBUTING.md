@@ -91,8 +91,9 @@ users of the package, published through `.claude-plugin/marketplace.json`. It na
 keyword arguments, parameters, example files and numbers from the package, so it can go stale when
 the code changes. `tests/test_agent_skill.py` checks that every name it uses exists, that its
 Python uses existing keyword arguments, argument values and attributes, and that the cheap numbers
-it quotes (passive pressures, stresses, the one-fibre error, a TriSeg solve) are what the package
-computes; the `.ode` checks run only where gotranx is installed.
+it quotes (passive pressures, stresses, a thick-sphere point, a TriSeg solve) are what the package
+computes; the checks of the examples' composed cell model run only where gotranx and odezoo are
+installed (the `examples` extra), so CI skips them.
 
 When you change the package:
 

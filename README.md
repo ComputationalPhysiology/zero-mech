@@ -40,13 +40,13 @@ All demos can be run with [jupyterlite](https://jupyterlite.readthedocs.io/en/st
 The `zero-mech-simulation` skill (installed as above) turns a coding agent into a guide for 0D
 cardiac mechanics. It
 
-- checks that zero-mech is installed (0.3 or later), and what else the plan needs (numpy, scipy,
-  matplotlib, crossbridge, circulation, gotranx);
+- checks that zero-mech is installed (0.3 or later), and what else the plan needs (scipy,
+  matplotlib, gotranx);
 - asks you, one question at a time, about your goal, the material and its parameters, the
   geometry, the active tension and what the ventricle pumps against;
 - proposes alternatives with measured trade-offs (neo-Hookean or Holzapfel-Ogden; a spherical
-  ventricle, TriSeg or the exact thick walls; a prescribed tension, crossbridge's Land2017 or a
-  cell model's `.ode` file; the examples' own circuits or circulation's closed-loop Regazzoni2020)
+  ventricle, TriSeg or the exact thick walls; a prescribed tension, a contraction model or the
+  examples' composed cell model; the examples' own circuits or a calibrated circulation model)
   and recommends one;
 - writes the model as a script, checks it is periodic, physiological and converged in the time
   step, and hands over the curves or PV loop against your targets;

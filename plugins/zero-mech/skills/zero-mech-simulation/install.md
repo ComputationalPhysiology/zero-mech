@@ -4,21 +4,21 @@ zero-mech is pure Python on top of sympy, and installs from PyPI on Linux, macOS
 CI tests Python 3.10–3.13 on all three). Ask before installing anything.
 
 ```bash
-python -m pip install zero-mech numpy               # the package; numpy for arrays and the thick walls
-python -m pip install "zero-mech[examples]"         # + scipy, matplotlib, gotranx, numba, tqdm, ipython: the examples
+python -m pip install zero-mech numpy               # the package (numpy: see below)
+python -m pip install "zero-mech[examples]"         # + scipy, matplotlib, gotranx, odezoo, numba, tqdm, ipython: the examples
 ```
 
 On Windows use `py -m pip` if `python` is not on the path; the quoting is the same in PowerShell.
 
-- **numpy is not a dependency** of the package itself (only sympy is). Without it the ventricles
-  evaluate scalars with `math`, and `ThickSphere` and `ThickCylinder` raise `ImportError`. Install
-  it with the package, or take the `examples` extra, which includes it.
+- **numpy**: zero-mech 0.3.0 depends on sympy only, and without numpy its ventricles evaluate
+  scalars with `math` and `ThickSphere` and `ThickCylinder` raise `ImportError`; install numpy with
+  it. After 0.3.0 numpy is a dependency.
 - **zero-mech 0.3.0 from PyPI installs a `gotranx` command** of its own (fixed in the repository
   after 0.3.0). If gotranx is installed too, uninstalling or reinstalling zero-mech deletes
   gotranx's `gotranx` command; reinstall gotranx (`python -m pip install --force-reinstall
   --no-deps gotranx`) to get it back. Without gotranx the command fails with
   `ModuleNotFoundError`.
-<!-- verified: the zero_mech-0.3.0 wheel from PyPI: Requires-Python >=3.10, Requires-Dist sympy only, entry_points.txt console_scripts gotranx = gotranx.cli:app; reinstalling zero-mech from a checkout without the entry point deleted /dolfinx-env/bin/gotranx (recorded in zero-mech's RECORD), and pip install --force-reinstall --no-deps gotranx==2.10.0 restored it; ThickSphere._setup raises ImportError when numpy is missing (read in thick_wall.py) -->
+<!-- verified: the zero_mech-0.3.0 wheel from PyPI: Requires-Python >=3.10, Requires-Dist sympy only, entry_points.txt console_scripts gotranx = gotranx.cli:app; reinstalling zero-mech from a checkout without the entry point deleted /dolfinx-env/bin/gotranx (recorded in zero-mech's RECORD), and pip install --force-reinstall --no-deps gotranx==2.10.0 restored it; ThickSphere._setup raises ImportError when numpy is missing (read in thick_wall.py of 0.3.0, not run); numpy in pyproject.toml's dependencies after 0.3.0 -->
 
 From a checkout (to run the examples, or for the latest changes):
 
@@ -45,9 +45,10 @@ plan needs is missing, upgrade (`python -m pip install -U zero-mech`) after aski
 
 | For | Needs | Check |
 |---|---|---|
-| arrays of volumes, the thick walls | numpy | `python -c "import numpy"` |
+| arrays of volumes, the thick walls (zero-mech 0.3.0; a dependency after it) | numpy | `python -c "import numpy"` |
 | root finding, time integration (`solve_ivp`), fitting | scipy | `python -c "import scipy"` |
 | figures | matplotlib | `python -c "import matplotlib"` |
-| active tension from calcium | crossbridge (Land2017 and others; see the crossbridge-models skill) | `python -c "import crossbridge"` |
-| a closed-loop circulation | circulation (Regazzoni2020; see the circulation-simulation skill) | `python -c "import circulation.regazzoni2020"` |
-| a cell model from an `.ode` file (the examples' ToR-ORd–Land) | gotranx, and numba for speed | `python -c "import gotranx, numba"` |
+| the examples' cell model (ToR-ORd–Land, composed from published files) | gotranx 2.11 or later, odezoo, and numba for speed | `python -c "import gotranx, odezoo, numba; print(hasattr(gotranx, 'compose'))"` |
+
+A contraction model or a calibrated closed-loop circulation comes from another package; see
+[circulation.md](circulation.md) and the related skills in SKILL.md.

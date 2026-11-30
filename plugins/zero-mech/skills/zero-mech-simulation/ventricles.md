@@ -32,8 +32,9 @@ print(lv.pressure(120.0, Ta=60.0) * kPa_to_mmHg)  # 144.7 mmHg with 60 kPa of ac
 print(lv.stretch(120.0))  # fibre stretch 1.193
 ```
 
-- **Always give `V0` and `Vw`**: the defaults are 1 and 1. `SphericalVentricle.from_radius(R0,
-  h0, ...)` takes the unloaded inner radius and wall thickness instead.
+- **Always give `V0` and `Vw`**, by keyword: zero-mech 0.3.0 defaults them to 1 and 1; after
+  0.3.0 they are required. `SphericalVentricle.from_radius(R0, h0, ...)` takes the unloaded inner
+  radius and wall thickness instead.
 - `pressure(V, Ta=0.0, parameters=None)` and `stiffness(V, Ta, ...)` (dp/dV) take scalars or
   arrays. `Ta` is a **Cauchy stress along the fibres**; the active part of the pressure is
   `Ta / (1 + 3 V / Vw)` (`active_pressure(V, Ta)`). Convert a tension from another model first
@@ -44,7 +45,7 @@ print(lv.stretch(120.0))  # fibre stretch 1.193
   `T_a` and the model's), for another solver or code generation. `parameters` lists the values
   the pressure depends on.
 - Below `V0` the wall is compressed and the pressure negative.
-<!-- verified: the block above prints [2.82 6.01 12.29 25.57], 144.65, 1.1935; SphericalVentricle() has V0 = Vw = 1.0; the warning for Model(active=ActiveStress()) is a UserWarning (basics.py); KeyError for parameters={"a_ff": 1} -->
+<!-- verified: the block above prints [2.82 6.01 12.29 25.57], 144.65, 1.1935; SphericalVentricle() has V0 = Vw = 1.0 on 0.3.0 and raises TypeError after; the warning for Model(active=ActiveStress()) is a UserWarning (basics.py); KeyError for parameters={"a_ff": 1} -->
 
 ## TriSeg
 
@@ -61,21 +62,26 @@ state = triseg.solve(120.0, 130.0, Ta=(40.0, 40.0, 20.0), guess=state.guess)  # 
   defaults are Lumens et al.'s starting values, with the areas scaled to sarcomeres slack at
   1.85 µm.
 - `solve(V_LV, V_RV, Ta=0.0, Ka=0.0, stretch_ref=1.0, guess=None, ...)` returns a `TriSegState`:
-  `p_LV`, `p_RV`, `ym`, and per wall (LW, SW, RW) `xm`, `stretch`, `Am`, `Cm` (curvature), `Tm`
-  (tension), plus `residual`, `iterations` and `guess`. `pressures(V_LV, V_RV, Ta, ...)` returns
-  the two pressures. It raises `RuntimeError` if it does not converge.
+  `p_LV`, `p_RV`, `ym` (radius of the junction circle), and per wall (LW, SW, RW) `xm`, `stretch`,
+  `Am` (midwall area), `Cm` (curvature), `Tm` (tension, force per length), plus `residual`,
+  `iterations` and `guess`. `pressures(V_LV, V_RV, Ta, ...)` returns the two pressures. It raises
+  `RuntimeError` if it does not converge.
+- **The septum's position** is `xm[1]` and its curvature `Cm[1]`, in cm and 1/cm for volumes in mL.
+  Both are signed along the axis from the LV to the RV: positive when the septum bulges into the
+  RV (the normal state, `p_LV` above `p_RV`), zero when flat, negative when the RV pushes it into
+  the LV (pressure overload). The left free wall is negative, the right positive.
 - `Ta`, `Ka` and `stretch_ref` are one value or one per wall. The active tension of a wall at
   stretch λ is `Ta + Ka (λ - stretch_ref)`, a Cauchy stress.
 - **An active tension needs `Ka`.** A wall that shortens pulls harder at the same stress, so with a
   tension that does not fall with shortening inside the solve, one wall collapses. Pass the
   tension model's stiffness (`examples/ventricle/triseg.py` uses a spring, `Ka` from the
-  activation; crossbridge models give `Ka`, [electromechanics.md](electromechanics.md)). With
-  Land2017 cells per wall in a closed loop, leaving `Ka` out drove the LV volume negative at
-  `dt` 1 ms, and gave LV pressures of 407/-69 mmHg at 0.25 ms.
+  activation; a contraction model gives its own, [electromechanics.md](electromechanics.md)).
+  With the example's spring evaluated at the previous solve's stretch and passed as `Ta` alone,
+  the run fails within the first beat (`ValueError`, negative cavity volumes).
 - Pass `guess=state.guess` from the previous solve; the first solve and solves from far away try
   a list of starting points.
 - No pericardium: the pressure around the ventricles is zero.
-<!-- verified: the block above (after the SphericalVentricle block): 14.19, 9.17; (1.2236, 1.1840, 1.2657); 95.87, 19.13; the closed-loop runs in electromechanics.md (triseg_biv.py land-noKa at dt 1e-3: ValueError "Cavity volumes must be positive, got -15.96"; at 2.5e-4: LV 407/-69.2 mmHg, LV SV 59.6 vs RV SV 49.2) -->
+<!-- verified: the block above (after the SphericalVentricle block): 14.19, 9.17; (1.2236, 1.1840, 1.2657); 95.87, 19.13; the septum's signs at (120, 130) and (80, 200) mL (tests/test_ventricle.py::test_septum_sign_convention); triseg.py with Ta = active_stiffness(t) * (previous stretch - 0.8) and no Ka: ValueError "Cavity volumes must be positive, got -143.4 and -1567.2" -->
 
 ## Thick walls: exact references
 

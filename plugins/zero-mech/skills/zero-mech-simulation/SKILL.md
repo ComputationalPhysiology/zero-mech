@@ -1,6 +1,6 @@
 ---
 name: zero-mech-simulation
-description: Build and run 0D cardiac mechanics models with zero-mech. Covers hyperelastic material laws (neo-Hookean, Holzapfel–Ogden), compressibility and active stress (the invariant and stretch conventions of fenicsx-pulse) as symbolic sympy expressions; stress–strain curves in uniaxial tension, equibiaxial stretch and simple shear; a spherical ventricle (one-fibre model) and the TriSeg model of two interacting ventricles as pressure–volume relations; exact thick-walled sphere and cylinder solutions to verify a finite element solver; growth; and 0D electromechanics with active tension from calcium (crossbridge's Land2017) or from a cell model's .ode file through gotranx, pumping against a closed-loop circulation (circulation's Regazzoni2020). Use when the user wants stress–strain curves of a cardiac material law, a 0D ventricle or PV loop driven by a material model, ventricular interaction through the septum, a reference solution for a 3D mechanics solver, or a cheap electromechanics model.
+description: Build and run 0D cardiac mechanics models with zero-mech. Covers hyperelastic material laws (neo-Hookean, Holzapfel–Ogden), compressibility and active stress (the invariant and stretch conventions of fenicsx-pulse) as symbolic sympy expressions; stress–strain curves in uniaxial tension, equibiaxial stretch and simple shear; a spherical ventricle (one-fibre model) and the TriSeg model of two interacting ventricles as pressure–volume relations; exact thick-walled sphere and cylinder solutions to verify a finite element solver; growth; and 0D electromechanics with a prescribed active tension or the examples' ToR-ORd–Land cell model composed with gotranx, and how to couple a ventricle to a contraction model or a circulation model from another package. Use when the user wants stress–strain curves of a cardiac material law, a 0D ventricle or PV loop driven by a material model, ventricular interaction through the septum, a reference solution for a 3D mechanics solver, or a cheap electromechanics model.
 ---
 
 # 0D cardiac mechanics with zero-mech
@@ -36,10 +36,10 @@ Reference files (read when a step needs them):
   experiments, stresses, getting numbers fast, growth
 - [ventricles.md](ventricles.md) — `SphericalVentricle`, `TriSeg`, and the exact `ThickSphere` and
   `ThickCylinder`
-- [electromechanics.md](electromechanics.md) — active tension: prescribed, from crossbridge, or from
-  a cell model's `.ode` file; which stress measure it is
-- [circulation.md](circulation.md) — the examples' own circuits vs circulation's Regazzoni2020 and
-  Windkessel, with measured loops
+- [electromechanics.md](electromechanics.md) — active tension: prescribed, from a contraction
+  model, or from the examples' composed cell model; which stress measure it is
+- [circulation.md](circulation.md) — the examples' own circuits, with measured loops, and what to
+  watch when coupling to a circulation model
 - [gotchas.md](gotchas.md) — things that go wrong silently, and what to do instead
 
 ## Step 1: Check the environment
@@ -51,9 +51,10 @@ python -c "import importlib.metadata as m, zero_mech as z; print(m.version('zero
 - **Version.** This skill describes zero-mech 0.3 (`ThickSphere`, `ThickCylinder` and
   `StretchActiveStress` are new in 0.3; the last value prints `False` on 0.2). If the import
   fails, see [install.md](install.md).
-- Later, check only what the plan needs: numpy (arrays, the thick walls; not a dependency of the
-  package), scipy (root finding, time integration), matplotlib (figures), crossbridge (tension from
-  calcium), circulation (a closed loop), gotranx and numba (a cell model from an `.ode` file).
+- Later, check only what the plan needs: numpy (arrays, the thick walls; a dependency only after
+  0.3.0), scipy (root finding, time integration), matplotlib (figures), gotranx, odezoo and numba
+  (the examples' cell model). A contraction or circulation model from another package: see
+  Related skills.
 - **Never install anything without asking.** Show the command and let the user run or approve it.
 
 ## Step 2: Interview the user
@@ -76,8 +77,6 @@ would not change what you propose. Topics, in order:
    loop as much as a material parameter), or a whole cell model; the stress measure it is in.
 5. **What the ventricle pumps against** — nothing (isovolumic or free contraction), a simple
    circuit, a calibrated closed loop; the heart rate; targets (pressures, volumes, stroke volume).
-   For a change of preload or blood volume: a new periodic state or a timed infusion or
-   withdrawal, and which volume a quantity refers to ([circulation.md](circulation.md)).
 6. **Output** — expressions, numbers and figures, or code for another solver.
 
 ## Step 3: Propose alternatives
@@ -93,14 +92,13 @@ Present **2–3 approaches with trade-offs and a recommendation**. Typical axes:
   septum; a small Newton solve per evaluation; needs `Ka` when active) vs `ThickSphere` /
   `ThickCylinder` (exact, passive sphere or fibre-aligned tube; for verification).
 - **Active tension** ([electromechanics.md](electromechanics.md)): prescribed in time with a length
-  dependence (no extra package; not physiological in shape) vs crossbridge's Land2017 with the
-  intact parameter set (calcium in, tension and `Ka` out; recommended for a beating ventricle) vs
-  the examples' ToR-ORd–Land `.ode` file through gotranx (membrane potential to tension in one
-  model; 23–44 s per run).
+  dependence (no extra package; not physiological in shape) vs a contraction model driven by
+  calcium from another package (tension and its stiffness from the stretch) vs the examples'
+  ToR-ORd–Land model composed with gotranx (membrane potential to tension in one model; 30–62 s
+  per run).
 - **Circulation** ([circulation.md](circulation.md)): the examples' own few-line circuits
-  (illustrative parameters) vs circulation's `Regazzoni2020(p_LV=...)` or `p_BiV` (calibrated closed
-  loop, atria, blood volume conserved; recommended for physiological numbers) vs its
-  `ThreeElementWindkessel` (one ventricle, a standard afterload).
+  (illustrative parameters; no extra package) vs a calibrated closed-loop circulation model from
+  another package (atria, blood volume conserved; for physiological numbers).
 - **Evaluation**: sympy expressions (exact, to inspect or print) vs `lambdify` (microseconds, for
   loops; numba on top for tight loops).
 
@@ -112,19 +110,19 @@ run time) and get an explicit yes before writing code.
 
 Write a script (not a notebook unless asked) that the user can rerun:
 
-- State **units at every boundary**: kPa from zero-mech, mmHg in circulation (× 7.50062), µM for
-  crossbridge's calcium, ms and mM in the ToR-ORd `.ode` file.
+- State **units at every boundary**: kPa from zero-mech, mmHg in the circuits (× 7.50062), ms and
+  mM in the ToR-ORd model, and whatever the contraction model takes (often µM).
 - Give parameters **by name** to the ventricles (`parameters={"a_f": 1.0}`; an unknown name raises
   `KeyError`), and substitute **symbols**, not strings, into expressions (`experiment["λ"]`,
   `model["p"]`, `material.default_parameters()`).
 - Give a ventricle a **passive** model and its tension as `Ta`, converted to a Cauchy stress.
-- Always pass `V0` and `Vw` to `SphericalVentricle`.
+- Always pass `V0` and `Vw` to `SphericalVentricle`, by keyword.
 - `lambdify` any expression evaluated in a loop.
-- For a contraction model in circulation's pressure function, advance it once per step when `t`
-  changes, keep forward Euler, and start at `dt` 0.5 ms ([electromechanics.md](electromechanics.md));
-  for TriSeg pass `Ka`.
+- Advance a contraction model once per time step in your own time loop
+  ([electromechanics.md](electromechanics.md)); for TriSeg pass its stiffness as `Ka`.
 - Start from the matching example (`examples/ventricle/spherical_ventricle.py`,
-  `examples/ventricle/triseg.py`, `examples/ventricle/frank_starling.py`,
+  `examples/ventricle/triseg.py` (also pulmonary hypertension and hemorrhage),
+  `examples/ventricle/frank_starling.py`,
   `examples/ventricle/thick_wall.py`, `examples/uniaxial_tension.py`, `examples/shear.py`) or from
   the blocks in the reference files.
 
@@ -138,16 +136,17 @@ Write a script (not a notebook unless asked) that the user can rerun:
    [materials.md](materials.md)); one value reproduces a number in the reference files; a fit
    reports its residual and is checked in a loading mode it was not fitted to.
 2. **It is periodic** (a beating ventricle). Compare the end-diastolic volume of the last two
-   beats; report a beat whose EDV changed by less than about 0.1 mL.
-3. **The numbers are physiological.** Against the user's targets, or a healthy adult (Regazzoni2020's
-   defaults: EDV 137 mL, SV 70 mL, EF 0.51, LV peak 120 mmHg, aorta 119/80). With TriSeg the two
-   stroke volumes agree; in a closed loop the blood volume stays constant (1618 mL in
-   Regazzoni2020). The fibre stretch stays in a muscle's range (the measured loops span about 1.0
-   to 1.25 from slack). A preload response (Frank–Starling) depends on the passive parameters
-   as much as on the tension model: compare it with a reference, and say so.
+   beats, for every case; report a beat whose EDV changed by less than about 0.1 mL. A changed
+   load can need many more beats than the baseline.
+3. **The numbers are physiological.** Against the user's targets, or a healthy adult (EDV about
+   120–140 mL, SV about 70 mL, EF 0.5–0.65, LV peak about 120 mmHg, aorta about 120/80). With
+   TriSeg the two stroke volumes agree; in a closed loop the blood volume stays constant. The fibre
+   stretch stays in a muscle's range (the examples' loops span about 0.95 to 1.25 from slack). A
+   preload response (Frank–Starling) depends on the passive parameters as much as on the tension
+   model: compare it with a reference, and say so.
 4. **The time step.** Run once more at `dt/2` and compare SV, peak pressures, the valve flows and
-   the tension. SV alone can hide a coupling that oscillates step by step (a Land-driven sphere in
-   Regazzoni2020 needs `dt` 0.5 ms, [gotchas.md](gotchas.md)).
+   the tension step by step. SV alone can hide a coupling that oscillates from step to step
+   ([circulation.md](circulation.md)).
 5. **The approximation.** For a spherical ventricle, say that the one-fibre model is a few percent
    too stiff for a realistic wall ([ventricles.md](ventricles.md)); for a verification, show the
    quadrature converged.
@@ -158,12 +157,11 @@ checked, which parameters are illustrative, and the conventions you chose (tensi
 
 ## Related skills
 
-- **crossbridge-models** — active tension and `Ka` from calcium (Land2017 and others); otherwise see
-  https://computationalphysiology.github.io/crossbridge.
-- **circulation-simulation** — the closed-loop Regazzoni2020 and the Windkessel a zero-mech
-  ventricle plugs into (`p_LV`, `p_BiV`, `p_LV_func`); otherwise see
-  https://computationalphysiology.github.io/circulation.
-- **gotranx-odes** — code from a cell model's `.ode` file; otherwise see
+- **crossbridge-models** — active tension and its stiffness from calcium (Land 2017 and others), to
+  drive a zero-mech ventricle; otherwise see https://computationalphysiology.github.io/crossbridge.
+- **circulation-simulation** — calibrated closed-loop circulation models a zero-mech ventricle can
+  pump into; otherwise see https://computationalphysiology.github.io/circulation.
+- **gotranx-odes** — composing, splitting and generating code for cell models; otherwise see
   https://finsberg.github.io/gotranx.
 - **pulse-simulation** — 3D cardiac mechanics with fenicsx-pulse, which shares zero-mech's material
   laws and active-stress conventions; otherwise see https://finsberg.github.io/fenicsx-pulse.
@@ -175,5 +173,5 @@ Use a related skill if it is available; if not, follow the link.
 - **Never install without asking.**
 - **State the units at every boundary**, and **say which parameters are illustrative**.
 - Top pitfalls (all in [gotchas.md](gotchas.md)): default Holzapfel–Ogden parameters far too stiff;
-  `V0` and `Vw` default to 1; the tension's stress measure; kPa vs mmHg; substituting by string
+  `V0` and `Vw` left out (1 on 0.3.0); the tension's stress measure; kPa vs mmHg; substituting by string
   name; a tension without length dependence or without `Ka` in TriSeg collapsing the loop.

@@ -63,8 +63,6 @@ CONVENTIONAL_INSTANCES: dict[str, type] = {
 }
 # Functions the skill writes without their module (`simple_shear(plane="fs")`).
 BARE_FUNCTIONS = ("uniaxial_tension", "equibiaxial", "simple_shear", "full_matrix")
-# Files the examples generate (not in the repository).
-GENERATED_FILES = {"ToRORd_dynCl_endo.py", "ToRORd_dynCl_endo_optimized.py"}
 # Quoted names that belong to fenicsx-pulse (ActiveStress formulations).
 PULSE_NAMES = {"invariant", "stretch"}
 # Names from other packages, or from the cell model's `.ode` file, that the skill writes as
@@ -72,19 +70,8 @@ PULSE_NAMES = {"invariant", "stretch"}
 EXTERNAL_NAMES = {
     # circulation
     "Regazzoni2020",
-    "p_RV",
-    "p_BiV",
-    "p_LV_func",
-    "num_beats",
-    "Q_AV",
-    "external",
-    # crossbridge
+    # crossbridge and other contraction models
     "SL_ref",
-    "SL0",
-    "torord_land_parameters",
-    "whole_organ_parameters",
-    "get_active_stiffness",
-    "default_parameters",
 }
 
 
@@ -142,7 +129,7 @@ def _examples_text() -> str:
     return "\n".join(
         p.read_text(encoding="utf-8")
         for p in sorted((ROOT / "examples").rglob("*"))
-        if p.suffix in (".py", ".ode") and p.name not in GENERATED_FILES
+        if p.suffix in (".py", ".ode") and "generated" not in p.parts  # code the examples write
     )
 
 
@@ -218,7 +205,7 @@ def test_skill_repo_links_exist():
 def test_skill_repo_paths_exist():
     """Every backticked path into this repository (`examples/...`, `docs/...`, `tests/...`,
     `src/zero_mech/...`) exists, and every bare example file name (`optimized.py`,
-    `ToRORd_dynCl_endo_zetasplit.ode`) is a file under `examples/` or one the examples generate."""
+    `torord_land.glue.ode`) is a file under `examples/`."""
     paths, files = set(), set()
     for span in _code_spans(_skill_text()):
         paths |= set(re.findall(r"(?<![\w/.-])((?:examples|docs|tests|src)/[\w./-]*\w)", span))
@@ -226,11 +213,8 @@ def test_skill_repo_paths_exist():
     assert paths and files, "the skill should name the package's examples"
     missing = sorted(p for p in paths if not (ROOT / p).exists())
     names = {p.name for p in (ROOT / "examples").rglob("*")}
-    missing += sorted(f for f in files - GENERATED_FILES if f not in names)
+    missing += sorted(f for f in files if f not in names)
     assert not missing, f"files that do not exist: {missing}"
-    assert GENERATED_FILES <= files, (
-        f"no longer named, update GENERATED_FILES: {GENERATED_FILES - files}"
-    )
 
 
 # --- What the package defines ----------------------------------------------------------------
@@ -293,7 +277,11 @@ def _symbol_names() -> frozenset[str]:
         names |= set(exp.variables())
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        for obj in (zero_mech.SphericalVentricle(), zero_mech.TriSeg(), zero_mech.ThickSphere()):
+        for obj in (
+            zero_mech.SphericalVentricle(V0=1.0, Vw=1.0),
+            zero_mech.TriSeg(),
+            zero_mech.ThickSphere(),
+        ):
             names |= set(obj.variables())
     return frozenset(names)
 
@@ -584,51 +572,60 @@ def test_skill_prose_names_exist():
     (`a_f`, `V0`, `stretch_ref`, `pressure_expr`, `p_LV`, `dLambda`) is a zero_mech parameter,
     symbol, keyword argument or attribute, appears in the package's examples, or is a known name
     of another package, or is defined in one of the skill's blocks. Quoted names (`"fs"`,
-    `"invariant"`) likewise."""
+    `"invariant"`, `"zeta"`) likewise, or appear quoted in the examples."""
     allowed = _known_names() | EXTERNAL_NAMES | _names_bound_in_blocks()
     examples = _examples_text()
     spans = _inline_code(_skill_text())
     bare = {s for s in spans if re.fullmatch(r"[A-Za-z]\w*", s) and re.search(r"[_\d]", s)}
     quoted = {m for s in spans for m in re.findall(r"^\"(\w+)\"$", s)}
     missing = sorted(n for n in bare if n not in allowed and not re.search(rf"\b{n}\b", examples))
-    missing += sorted(f'"{n}"' for n in quoted if n not in allowed | PULSE_NAMES)
+    missing += sorted(
+        f'"{n}"' for n in quoted if n not in allowed | PULSE_NAMES and f'"{n}"' not in examples
+    )
     assert bare and quoted, "the skill should name parameters and argument values"
     assert not missing, f"unknown names: {missing}"
     unused = sorted(n for n in EXTERNAL_NAMES if n not in bare and n not in "\n".join(spans))
     assert not unused, f"no longer used by the skill, remove from EXTERNAL_NAMES: {unused}"
 
 
-def test_skill_ode_split_claims():
-    """The `mechanics` components of the split `.ode` files have the states and missing
-    variables electromechanics.md says, and the coupled file has the parameters `lmbda`,
-    `dLambda` and `Tref`. (Loading the files takes 10-20 s, more under coverage; CI's `test`
-    extra has no gotranx, so it skips.)"""
-    gotranx = pytest.importorskip("gotranx")
-    text = (_skill_dir() / "electromechanics.md").read_text(encoding="utf-8")
-    folder = ROOT / "examples" / "electro-mechanics"
-    # Read as text: loading the coupled file with gotranx takes long
-    coupled = (folder / "ToRORd_dynCl_endo.ode").read_text(encoding="utf-8")
-    for name in ("lmbda", "dLambda", "Tref"):
-        assert re.search(rf"^\s*{name}\s*=", coupled, flags=re.M), name
-    for name, missing in (
-        ("zetasplit", {"XS", "XW"}),
-        ("caisplit", {"cai"}),
-        ("catrpnsplit", {"CaTrpn"}),
-    ):
-        mech = gotranx.load_ode(folder / f"ToRORd_dynCl_endo_{name}.ode").get_component("mechanics")
-        assert set(mech.to_ode().missing_variables) == missing, name
-        if name == "zetasplit":
-            assert {s.name for s in mech.states} == {"Cd", "Zetas", "Zetaw"}
-        else:
-            assert f"`{missing.pop()}`" in text
+def test_skill_composed_model_claims():
+    """The examples' composed ToR-ORd-Land model has the state and parameter counts, the
+    coupling parameters and the split table electromechanics.md gives. (Composing takes a few
+    seconds; skips without gotranx and odezoo, which are in the `examples` extra, or offline.)"""
+    pytest.importorskip("gotranx")
+    odezoo = pytest.importorskip("odezoo")
+    import sys
+
+    sys.path.insert(0, str(ROOT / "examples" / "electro-mechanics"))
+    import compose_torord_land
+
+    text = _prose((_skill_dir() / "electromechanics.md").read_text(encoding="utf-8"))
+    try:
+        ode = compose_torord_land.load()
+    except odezoo.FetchError as e:  # pragma: no cover
+        pytest.skip(f"odezoo could not fetch the models: {e}")
+    assert f"{ode.num_states} states, {ode.num_parameters} parameters" in text
+    names = {p.name for p in ode.parameters}
+    assert {"lmbda", "dLambda", "Tref"} <= names
+    for split, signature in compose_torord_land.SPLITS.items():
+        mechanics = ode.split("mechanics", **signature).get_component("mechanics")
+        row = next(line for line in text.splitlines() if line.strip().startswith(f'| `"{split}"`'))
+        needs = set(mechanics.to_ode().missing_variables)
+        states = {s.name for s in mechanics.states}
+        for name in needs | states | (set(signature["outputs"]) - states):
+            assert f"`{name}`" in row, f"{split}: {name} not in {row}"
 
 
 # --- Reference numbers -----------------------------------------------------------------------
 
 
 def _says(filename: str, number: str) -> None:
-    text = (_skill_dir() / filename).read_text(encoding="utf-8")
-    assert number in _prose(text) or number in text, f"{filename} should quote {number}"
+    """The number is in the file's prose or code, not only in a `verified` comment (which
+    quotes more digits, `1.1935` for `1.193`, and would hide a changed number)."""
+    text = re.sub(
+        r"<!--.*?-->", "", (_skill_dir() / filename).read_text(encoding="utf-8"), flags=re.S
+    )
+    assert number in text, f"{filename} should quote {number}"
 
 
 KPA_TO_MMHG = 7.50062
