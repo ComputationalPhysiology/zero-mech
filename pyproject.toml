@@ -64,10 +64,6 @@ lite = [
     "ipympl>=0.8.2",
 ]
 
-[project.scripts]
-gotranx = "gotranx.cli:app"
-
-
 [tool.setuptools]
 include-package-data = true
 package-dir = {"" = "src"}
