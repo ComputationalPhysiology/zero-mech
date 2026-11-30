@@ -43,19 +43,17 @@ P = mech_model.first_piola_kirchhoff(experiment.F)
 
 # When generating the gotranx code we also specify the shape of the values, in this case we use `gotranx.codegen.base.Shape.single` which means that the generated code will expect scalar values. This is important for the `numba` compilation.
 
-# Generate code and save it to a file if it does not exist
-module_path = Path("ToRORd_dynCl_endo_optimized.py")
-if not module_path.is_file():
-    ode = gotranx.load_ode("ToRORd_dynCl_endo.ode")
-    code = gotranx.cli.gotran2py.get_code(
-        ode, scheme=[gotranx.schemes.Scheme.generalized_rush_larsen],
-        shape=gotranx.codegen.base.Shape.single,
-    )
-    module_path.write_text(code)
+# Compose the ToR-ORd and Land models with gotranx (see compose_torord_land.py) and generate code for the
+# coupled model
+import compose_torord_land
 
-import ToRORd_dynCl_endo_optimized
-
-model = ToRORd_dynCl_endo_optimized.__dict__
+ode = compose_torord_land.load()
+model = compose_torord_land.generate(
+    ode,
+    "torord_land_optimized",
+    scheme=[gotranx.schemes.Scheme.generalized_rush_larsen],
+    shape=gotranx.codegen.base.Shape.single,
+).__dict__
 
 
 # Now we can use the model dictionary to call the generated functions

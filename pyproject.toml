@@ -26,7 +26,8 @@ content-type = "text/markdown"
 
 [project.optional-dependencies]
 examples = [
-    "gotranx",
+    "gotranx>=2.11",
+    "odezoo>=0.2",
     "scipy",
     "tqdm",
     "matplotlib",

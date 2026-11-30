@@ -2,7 +2,7 @@
 #
 # In the previous example the active tension was a prescribed function of time and stretch. Here it comes from a
 # model of the cell: the ToR-ORd model of the human ventricular action potential coupled to the Land model of
-# contraction, the same `.ode` file as in the electro-mechanics examples. The ventricle gives the cell its fibre
+# contraction, the same composed model as in the electro-mechanics examples. The ventricle gives the cell its fibre
 # stretch and the cell gives the ventricle its active tension. Because the tension of the Land model depends on
 # the stretch, the ventricle ejects more when it is filled more: the Frank-Starling mechanism.
 #
@@ -23,38 +23,38 @@ import zero_mech
 
 # ## The cell model
 #
-# We generate Python code for the cell model with `gotranx`, with a generalized Rush-Larsen scheme
+# We compose the cell model from the published ToR-ORd and Land models with `gotranx`, as the electro-mechanics
+# examples do (`compose_torord_land.py` there), and generate Python code for it with a generalized Rush-Larsen
+# scheme
 
 # +
-module_path = Path("ToRORd_dynCl_endo.py")
-if not module_path.is_file():
-    ode = gotranx.load_ode(Path("..") / "electro-mechanics" / "ToRORd_dynCl_endo.ode")
-    code = gotranx.cli.gotran2py.get_code(ode, scheme=[gotranx.schemes.Scheme.generalized_rush_larsen])
-    module_path.write_text(code)
+sys.path.insert(0, str(Path("..") / "electro-mechanics"))
+import compose_torord_land
 
-sys.path.insert(0, str(Path.cwd()))
-import ToRORd_dynCl_endo as cell
+cell = compose_torord_land.generate(
+    compose_torord_land.load(), "torord_land", scheme=[gotranx.schemes.Scheme.generalized_rush_larsen]
+)
 
 step_cell = numba.njit(cell.generalized_rush_larsen)
 # -
 
-# The Land model's active tension is one of the monitored expressions of the file. We need it in every time step,
-# so we evaluate it directly from the four crossbridge states instead (and check it against the file below)
+# The Land model's active tension is one of the monitored expressions of the model. We need it in every time step,
+# so we evaluate it directly from the four crossbridge states instead (and check it against the model below)
 
 # +
 BCL = 800.0  # ms
-Tref = 120.0  # kPa, the file's value
-parameters = cell.init_parameter_values(i_Stim_Period=BCL, Tref=Tref)
+parameters = cell.init_parameter_values(i_Stim_Period=BCL)
 lmbda_index = cell.parameter_index("lmbda")
 dLambda_index = cell.parameter_index("dLambda")
-XS, XW, Zetas, Zetaw = (cell.state_index(name) for name in ("XS", "XW", "Zetas", "Zetaw"))
-rs, Beta0 = (parameters[cell.parameter_index(name)] for name in ("rs", "Beta0"))
+S, W, Zs, Zw = (cell.state_index(name) for name in ("S", "W", "Zs", "Zw"))
+rs, beta0, Tref = (parameters[cell.parameter_index(name)] for name in ("rs", "beta0", "Tref"))
+Tref = Tref / 1000.0  # Pa to kPa
 
 
 def active_tension(y, lmbda):
     lmbda = min(lmbda, 1.2)
-    h = max(0.0, 1.0 + Beta0 * (lmbda + min(lmbda, 0.87) - 1.87))
-    return h * (Tref / rs) * (y[XS] * (y[Zetas] + 1.0) + y[XW] * y[Zetaw])
+    h = max(0.0, 1.0 + beta0 * (lmbda + min(lmbda, 0.87) - 1.87))
+    return h * (Tref / rs) * (y[S] * (y[Zs] + 1.0) + y[W] * y[Zw])
 
 
 # -
@@ -106,7 +106,7 @@ def simulate(c, num_beats=12, dt=0.05):
             y = step_cell(y, t, dt, p)
             V += dt * 1e-3 * dV_dt
             p_art += dt * 1e-3 * (Q_av - p_art / c["R_per"]) / c["C_art"]
-    # The active tension we computed is the one of the file
+    # The active tension we computed is the one of the model
     monitored = cell.monitor_values(t, y, p)[cell.monitor_index("Ta")]
     assert abs(active_tension(y, p[lmbda_index]) - monitored) < 1e-9 * max(1.0, abs(monitored))
     return out

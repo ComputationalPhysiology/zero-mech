@@ -182,27 +182,18 @@ mech_model = zero_mech.Model(
 P = mech_model.first_piola_kirchhoff(experiment.F).simplify()
 display(P)
 
-# To model the electro-chemical state of the muscle cells we will use the TorORd model {cite}`tomek2019development` coupled to the Land model for crossbridge dynamics {cite}`land2017model`. We can use [`gotranx`](https://finsberg.github.io/gotranx) to generate code for solving the ODE using the Generalized Rush Larsen scheme.
+# To model the electro-chemical state of the muscle cells we will use the TorORd model {cite}`tomek2019development` coupled to the Land model for crossbridge dynamics {cite}`land2017model`. [`gotranx`](https://finsberg.github.io/gotranx) composes the two published models, fetched by [`odezoo`](https://github.com/ComputationalPhysiology/odezoo), into one: the glue file `torord_land.glue.ode` feeds the calcium to the Land model, its troponin flux back to the calcium balance, and adds the parameters `lmbda` (fibre stretch) and `dLambda` (its rate, per ms) through which the mechanics enters. `compose_torord_land.py` does this and generates code for solving the ODE using the Generalized Rush Larsen scheme.
 
 # +
 # Comment out the following lines if importing gotranx fails
 # %pip install gotranx
-from pathlib import Path
 import gotranx
+import compose_torord_land  # next to this file: composes the two published models with gotranx
 
-module_path = Path("ToRORd_dynCl_endo.py")
-if not module_path.is_file():
-    ode = gotranx.load_ode("ToRORd_dynCl_endo.ode")
-    code = gotranx.cli.gotran2py.get_code(
-        ode, scheme=[gotranx.schemes.Scheme.generalized_rush_larsen]
-    )
-    module_path.write_text(code)
-
-# -
-
-# +
-import ToRORd_dynCl_endo
-model = ToRORd_dynCl_endo.__dict__
+ode = compose_torord_land.load()
+model = compose_torord_land.generate(
+    ode, "torord_land", scheme=[gotranx.schemes.Scheme.generalized_rush_larsen]
+).__dict__
 # -
 
 # Let us simulate this for 400 ms with a timestep of 0.1. We will aslo keep track of the Voltage (`V`), the intracellular Calcium (`Ca`) and the active tension. Also note that we set the initial value for $p$ to zero, which is the hydrostatic pressure that enforces incompressibility
